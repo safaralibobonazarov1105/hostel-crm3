@@ -4,7 +4,6 @@ import { db } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/api-response";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 function rangeForPeriod(period: string, fromParam?: string | null, toParam?: string | null) {
   const now = new Date();

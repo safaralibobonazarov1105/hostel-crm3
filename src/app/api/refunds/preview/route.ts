@@ -6,7 +6,6 @@ import { refundPreviewSchema } from "@/lib/validate";
 import { jsonError, jsonOk, zodErrorResponse } from "@/lib/api-response";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 /**
  * POST /api/refunds/preview

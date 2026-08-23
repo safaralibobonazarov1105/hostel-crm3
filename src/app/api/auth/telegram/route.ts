@@ -3,10 +3,9 @@ import { verifyTelegramInitData } from "@/lib/telegram";
 import { db } from "@/lib/db";
 import { createSessionToken, SESSION_COOKIE_NAME, SESSION_MAX_AGE } from "@/lib/auth";
 import { writeAudit } from "@/lib/audit";
-import { jsonError } from "@/lib/api-response";
+import { jsonError, withErrorHandling } from "@/lib/api-response";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 /**
  * POST /api/auth/telegram
@@ -26,7 +25,7 @@ export const dynamic = "force-dynamic";
  *    "Пользователи".
  *  - Если пользователь заблокирован (status=BLOCKED) — отказ.
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
   if (!botToken) {
     return jsonError("Сервер не настроен: отсутствует TELEGRAM_BOT_TOKEN", 500);
@@ -121,3 +120,5 @@ export async function POST(req: NextRequest) {
   });
   return res;
 }
+
+export const POST = withErrorHandling(handlePOST);

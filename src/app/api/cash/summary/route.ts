@@ -4,7 +4,6 @@ import { computeCashSummary } from "@/lib/money";
 import { jsonError, jsonOk } from "@/lib/api-response";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 /**
  * GET /api/cash/summary?userId=&from=&to=

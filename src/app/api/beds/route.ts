@@ -6,7 +6,6 @@ import { writeAudit } from "@/lib/audit";
 import { z } from "zod";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 const addBedSchema = z.object({
   roomId: z.string().min(1),

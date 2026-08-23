@@ -3,11 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "postinstall": "prisma generate",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@prisma/client": "^5.20.0",
+    "date-fns": "^3.6.0",
     "jose": "^5.9.3",
     "next": "14.2.15",
     "react": "^18.3.1",

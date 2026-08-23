@@ -5,7 +5,6 @@ import { computeStayFinancials } from "@/lib/money";
 import { jsonOk } from "@/lib/api-response";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 function startOfDay(d: Date) {
   const x = new Date(d);

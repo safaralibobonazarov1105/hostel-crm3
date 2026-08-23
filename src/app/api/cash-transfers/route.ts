@@ -6,7 +6,6 @@ import { jsonError, jsonOk, zodErrorResponse } from "@/lib/api-response";
 import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 /**
  * GET /api/cash-transfers

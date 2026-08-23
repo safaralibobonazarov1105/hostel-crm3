@@ -6,7 +6,6 @@ import { jsonOk } from "@/lib/api-response";
 import type { Prisma } from "@prisma/client";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 // Данные организованы вокруг Stay (проживания), а не голого Guest,
 // потому что вся спецификация карточки гостя (комната, место, даты,

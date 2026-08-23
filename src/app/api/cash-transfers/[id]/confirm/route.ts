@@ -5,7 +5,6 @@ import { jsonError, jsonOk } from "@/lib/api-response";
 import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 /**
  * POST /api/cash-transfers/[id]/confirm — только OWNER.

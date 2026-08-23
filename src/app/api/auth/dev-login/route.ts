@@ -5,7 +5,6 @@ import { writeAudit } from "@/lib/audit";
 import { jsonError } from "@/lib/api-response";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 /**
  * POST /api/auth/dev-login — ТОЛЬКО для локальной разработки и

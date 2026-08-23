@@ -5,7 +5,6 @@ import { jsonError, jsonOk } from "@/lib/api-response";
 import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 /** POST /api/cash-transfers/[id]/reject — только OWNER. */
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {

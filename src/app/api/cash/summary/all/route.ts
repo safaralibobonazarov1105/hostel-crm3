@@ -5,7 +5,6 @@ import { computeCashSummary } from "@/lib/money";
 import { jsonOk } from "@/lib/api-response";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 /**
  * GET /api/cash/summary/all — касса КАЖДОГО администратора отдельно.

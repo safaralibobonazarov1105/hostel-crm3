@@ -4,7 +4,6 @@ import { db } from "@/lib/db";
 import { jsonOk } from "@/lib/api-response";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 /**
  * GET /api/audit?page=&pageSize=&actorId=&action=

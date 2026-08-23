@@ -7,7 +7,6 @@ import { jsonError, jsonOk, zodErrorResponse } from "@/lib/api-response";
 import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 // [id] здесь — это id проживания (Stay), т.к. карточка гостя в UI
 // показывает конкретное проживание (комната/место/даты/остаток).
