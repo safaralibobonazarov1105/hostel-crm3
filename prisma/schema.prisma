@@ -1,0 +1,241 @@
+// ============================================================
+// HOSTEL CRM — схема базы данных
+// ============================================================
+// Ключевые принципы:
+//  - Финансовая история НИКОГДА не удаляется (payments/refunds/
+//    cash_transfers/audit_logs — только добавление записей).
+//  - Все денежные суммы хранятся в тийинах/копейках (Int), чтобы
+//    избежать ошибок округления float. В UI показываем ₸, деля на 100.
+//  - Роль пользователя и его статус проверяются на КАЖДЫЙ запрос
+//    из базы данных (см. src/lib/auth.ts), а не из токена.
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+}
+
+enum PaymentMethod {
+  CASH
+  CASHLESS
+}
+
+enum TransferStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+// ------------------------------------------------------------
+// Пользователи системы (OWNER и ADMIN), привязаны к Telegram ID
+// ------------------------------------------------------------
+model User {
+  id         String     @id @default(cuid())
+  telegramId String     @unique @map("telegram_id")
+  firstName  String?    @map("first_name")
+  lastName   String?    @map("last_name")
+  username   String?
+  role       Role       @default(ADMIN)
+  status     UserStatus @default(ACTIVE)
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  staysCreated         Stay[]         @relation("StayCreatedBy")
+  paymentsCreated      Payment[]      @relation("PaymentCreatedBy")
+  refundsCreated       Refund[]       @relation("RefundCreatedBy")
+  transfersFrom        CashTransfer[] @relation("TransferFrom")
+  transfersConfirmedBy CashTransfer[] @relation("TransferConfirmedBy")
+  auditLogs            AuditLog[]     @relation("AuditActor")
+
+  @@map("users")
+}
+
+// ------------------------------------------------------------
+// Комнаты и места
+// ------------------------------------------------------------
+model Room {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  beds Bed[]
+
+  @@map("rooms")
+}
+
+model Bed {
+  id        String   @id @default(cuid())
+  roomId    String   @map("room_id")
+  label     String // например "Место 1"
+  createdAt DateTime @default(now()) @map("created_at")
+
+  room  Room   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  stays Stay[]
+
+  @@unique([roomId, label])
+  @@map("beds")
+}
+
+// ------------------------------------------------------------
+// Гости
+// ------------------------------------------------------------
+model Guest {
+  id        String   @id @default(cuid())
+  firstName String   @map("first_name")
+  lastName  String?  @map("last_name")
+  phone     String?
+  comment   String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  stays Stay[]
+
+  @@index([phone])
+  @@map("guests")
+}
+
+// ------------------------------------------------------------
+// Проживание (одно заселение = одна запись). checkedOutAt = null,
+// пока гость проживает. Место освобождается при выселении.
+// ------------------------------------------------------------
+model Stay {
+  id             String    @id @default(cuid())
+  guestId        String    @map("guest_id")
+  bedId          String    @map("bed_id")
+  checkIn        DateTime  @map("check_in") // дата заезда (00:00)
+  checkOut       DateTime  @map("check_out") // ПЛАНОВАЯ дата выезда
+  checkedOutAt   DateTime? @map("checked_out_at") // ФАКТИЧЕСКОЕ время выселения
+  costTotal      Int       @map("cost_total") // стоимость проживания, тийины
+  createdById    String    @map("created_by_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  guest     Guest     @relation(fields: [guestId], references: [id])
+  bed       Bed       @relation(fields: [bedId], references: [id])
+  createdBy User      @relation("StayCreatedBy", fields: [createdById], references: [id])
+  payments  Payment[]
+  refunds   Refund[]
+
+  // Гарантия от двойного заселения на активное место:
+  // частичный уникальный индекс создаётся отдельно в миграции
+  // (Prisma не поддерживает WHERE в @@unique напрямую) — см.
+  // prisma/migrations .../migration.sql, добавлен вручную.
+
+  @@index([bedId])
+  @@index([guestId])
+  @@index([checkedOutAt])
+  @@map("stays")
+}
+
+// ------------------------------------------------------------
+// Платежи. Сумма всегда положительная. PAYMENT: +amount к доходу.
+// ------------------------------------------------------------
+model Payment {
+  id          String        @id @default(cuid())
+  stayId      String        @map("stay_id")
+  amount      Int // тийины, > 0
+  method      PaymentMethod
+  comment     String?
+  createdById String        @map("created_by_id")
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  // Корректировка ошибочно введённого платежа — не удаление,
+  // а пометка isSuperseded=true у старой записи + создание новой
+  // корректной записи, ссылающейся на старую (см. lib/payments-service.ts).
+  isSuperseded     Boolean  @default(false) @map("is_superseded")
+  correctedFromId  String?  @unique @map("corrected_from_id")
+  correctedFrom    Payment? @relation("PaymentCorrection", fields: [correctedFromId], references: [id])
+  correctedTo      Payment? @relation("PaymentCorrection")
+  correctionReason String?  @map("correction_reason")
+
+  stay      Stay     @relation(fields: [stayId], references: [id])
+  createdBy User     @relation("PaymentCreatedBy", fields: [createdById], references: [id])
+  refunds   Refund[]
+
+  @@index([stayId])
+  @@index([createdById])
+  @@map("payments")
+}
+
+// ------------------------------------------------------------
+// Возвраты. Сумма всегда положительная. REFUND: -amount к доходу.
+// Никогда не может превышать доступную к возврату сумму
+// (проверяется в lib/money.ts перед созданием записи).
+// ------------------------------------------------------------
+model Refund {
+  id          String        @id @default(cuid())
+  stayId      String        @map("stay_id")
+  paymentId   String?       @map("payment_id") // необязательно: к какому платежу привязан
+  amount      Int // тийины, > 0
+  method      PaymentMethod
+  reason      String?
+  createdById String        @map("created_by_id")
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  stay      Stay     @relation(fields: [stayId], references: [id])
+  payment   Payment? @relation(fields: [paymentId], references: [id])
+  createdBy User     @relation("RefundCreatedBy", fields: [createdById], references: [id])
+
+  @@index([stayId])
+  @@index([createdById])
+  @@map("refunds")
+}
+
+// ------------------------------------------------------------
+// Передача денег от ADMIN к OWNER. Требует подтверждения OWNER.
+// НЕ является доходом/расходом хостела — это перемещение между
+// "кассами" одного и того же уже полученного дохода.
+// ------------------------------------------------------------
+model CashTransfer {
+  id            String         @id @default(cuid())
+  fromUserId    String         @map("from_user_id") // ADMIN, который передаёт
+  amount        Int // тийины, > 0
+  method        PaymentMethod
+  comment       String?
+  status        TransferStatus @default(PENDING)
+  createdAt     DateTime       @default(now()) @map("created_at")
+  confirmedById String?        @map("confirmed_by_id") // OWNER, кто подтвердил/отклонил
+  confirmedAt   DateTime?      @map("confirmed_at")
+
+  fromUser    User  @relation("TransferFrom", fields: [fromUserId], references: [id])
+  confirmedBy User? @relation("TransferConfirmedBy", fields: [confirmedById], references: [id])
+
+  @@index([fromUserId])
+  @@index([status])
+  @@map("cash_transfers")
+}
+
+// ------------------------------------------------------------
+// Аудит-лог. Пишется при каждом значимом действии. Не удаляется.
+// ------------------------------------------------------------
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String   @map("actor_id")
+  action     String // например "guest.update", "stay.checkin", "owner.access_denied"
+  entityType String?  @map("entity_type") // "Guest" | "Stay" | "Payment" | ...
+  entityId   String?  @map("entity_id")
+  oldValue   Json?    @map("old_value")
+  newValue   Json?    @map("new_value")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  actor User @relation("AuditActor", fields: [actorId], references: [id])
+
+  @@index([actorId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
